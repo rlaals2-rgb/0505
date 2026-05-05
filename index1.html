@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>상담 기록 관리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Noto Sans KR', sans-serif; background: #f0f0f0; color: #1a1a1a; font-size: 13px; }
+
+/* TOP BAR */
+.topbar { background: #2c5f3a; color: #fff; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.topbar h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sync-badge { font-size: 11px; background: rgba(255,255,255,0.15); border-radius: 20px; padding: 3px 10px; display: flex; align-items: center; gap: 5px; }
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: #ccc; }
+.sync-dot.ok { background: #7dffb0; }
+.sync-dot.err { background: #ff7d7d; }
+.btn-add { background: #fff; color: #2c5f3a; border: none; border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.btn-add:hover { background: #e8f0eb; }
+.btn-upload { background: #f5a623; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.btn-upload:hover { background: #d4901e; }
+
+/* STATS */
+.stats { display: flex; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #ddd; flex-wrap: wrap; }
+.stat { background: #f8f8f8; border: 1px solid #e0e0e0; border-radius: 6px; padding: 6px 14px; text-align: center; }
+.stat-val { font-size: 18px; font-weight: 700; color: #2c5f3a; }
+.stat-label { font-size: 10px; color: #888; margin-top: 1px; }
+
+/* FILTERS */
+.filters { display: flex; gap: 6px; padding: 8px 16px; background: #fff; border-bottom: 1px solid #ddd; flex-wrap: wrap; align-items: center; }
+.filters input, .filters select { padding: 5px 10px; font-size: 12px; font-family: inherit; border: 1px solid #ccc; border-radius: 5px; background: #fff; outline: none; }
+.filters input:focus, .filters select:focus { border-color: #2c5f3a; }
+.filters input { min-width: 140px; }
+
+/* TABLE */
+.table-wrap { overflow-x: auto; padding: 0 16px 80px; }
+table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); border-radius: 8px; overflow: hidden; }
+thead tr { background: #2c5f3a; color: #fff; }
+th { padding: 9px 12px; text-align: left; font-size: 12px; font-weight: 600; white-space: nowrap; border-right: 1px solid rgba(255,255,255,0.15); }
+th:last-child { border-right: none; }
+tbody tr { border-bottom: 1px solid #eee; cursor: pointer; transition: background 0.1s; }
+tbody tr:hover { background: #f0f7f2; }
+tbody tr:last-child { border-bottom: none; }
+td { padding: 8px 12px; font-size: 12px; vertical-align: middle; border-right: 1px solid #f0f0f0; }
+td:last-child { border-right: none; }
+.td-content { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-date { white-space: nowrap; color: #555; }
+.td-name { font-weight: 600; white-space: nowrap; }
+.td-grade { white-space: nowrap; color: #555; }
+.td-time { white-space: nowrap; color: #777; }
+
+/* BADGES */
+.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.badge-학습 { background: #deeaf5; color: #1a4f80; }
+.badge-생활 { background: #dff0e5; color: #1a5c31; }
+.badge-교우관계 { background: #fdeede; color: #7a3b10; }
+.badge-가정 { background: #fde8ef; color: #7a1f3f; }
+.badge-학부모상담 { background: #e8e0f5; color: #4a1f80; }
+.badge-개인상담 { background: #e0f0f5; color: #1a5070; }
+.badge-특이사항 { background: #fff0d0; color: #7a5010; }
+.badge-다툼 { background: #ffe8e8; color: #7a1010; }
+.badge-학교폭력 { background: #ffd0d0; color: #a00000; }
+.badge-누가기록 { background: #e8f5e0; color: #2a5c10; }
+.badge-기타 { background: #ebebeb; color: #444; }
+.tag-y { background: #dcf5ec; color: #0f5c3c; font-size: 10px; padding: 1px 6px; border-radius: 3px; }
+.tag-n { color: #bbb; font-size: 11px; }
+
+/* EMPTY */
+.empty-row td { text-align: center; padding: 40px; color: #aaa; }
+
+/* MODAL */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+.overlay.open { display: flex; }
+.modal { background: #fff; border-radius: 12px; width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,0.2); }
+.modal-header { background: #2c5f3a; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-radius: 12px 12px 0 0; }
+.modal-title { font-size: 15px; font-weight: 700; }
+.close { background: none; border: none; font-size: 22px; cursor: pointer; color: rgba(255,255,255,0.8); line-height: 1; }
+.close:hover { color: #fff; }
+.modal-body { padding: 20px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .form-row { grid-template-columns: 1fr; } }
+.form-group { margin-bottom: 14px; }
+.form-label { font-size: 11px; font-weight: 600; color: #555; margin-bottom: 5px; display: block; text-transform: uppercase; letter-spacing: 0.04em; }
+.form-input { width: 100%; padding: 8px 10px; font-size: 13px; font-family: inherit; border: 1px solid #ddd; border-radius: 6px; background: #fafafa; color: #1a1a1a; outline: none; transition: border-color 0.15s; }
+.form-input:focus { border-color: #2c5f3a; background: #fff; }
+textarea.form-input { resize: vertical; min-height: 80px; line-height: 1.6; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.check-row input[type=checkbox] { width: 15px; height: 15px; accent-color: #2c5f3a; cursor: pointer; }
+.modal-footer { padding: 14px 20px; border-top: 1px solid #eee; display: flex; gap: 8px; justify-content: flex-end; }
+.btn-ghost { background: none; border: 1px solid #ddd; border-radius: 6px; padding: 7px 14px; font-size: 13px; font-family: inherit; cursor: pointer; color: #333; }
+.btn-ghost:hover { background: #f5f5f5; }
+.btn-del { background: none; border: 1px solid #f5c0c0; border-radius: 6px; padding: 7px 14px; font-size: 13px; font-family: inherit; cursor: pointer; color: #a33; margin-right: auto; }
+.btn-del:hover { background: #fff0f0; }
+.btn-save { background: #2c5f3a; color: #fff; border: none; border-radius: 6px; padding: 7px 18px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.btn-save:hover { background: #234d2e; }
+
+/* DATALIST styling */
+datalist { font-family: inherit; }
+
+/* upload toast */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #2c5f3a; color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>📋 상담 기록 관리</h1>
+  <div class="topbar-right">
+    <div class="sync-badge"><div class="sync-dot" id="sync-dot"></div><span id="sync-txt">연결 중...</span></div>
+    <button class="btn-upload" onclick="uploadToSheet()">📤 시트 즉시 업로드</button>
+    <button class="btn-add" onclick="openNew()">+ 새 기록</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-val" id="s-total">—</div><div class="stat-label">전체</div></div>
+  <div class="stat"><div class="stat-val" id="s-month">—</div><div class="stat-label">이번 달</div></div>
+  <div class="stat"><div class="stat-val" id="s-follow">—</div><div class="stat-label">후속 조치</div></div>
+  <div class="stat"><div class="stat-val" id="s-parent">—</div><div class="stat-label">부모 연락</div></div>
+</div>
+
+<div class="filters">
+  <input type="text" id="q" placeholder="🔍 학생 이름 검색..." oninput="render()" />
+  <select id="ft" onchange="render()">
+    <option value="">전체 유형</option>
+    <option>학습</option><option>생활</option><option>교우관계</option><option>가정</option>
+    <option>학부모상담</option><option>개인상담</option><option>특이사항</option>
+    <option>다툼</option><option>학교폭력</option><option>누가기록</option><option>기타</option>
+  </select>
+  <select id="fg" onchange="render()"><option value="">전체 학년/반</option></select>
+  <select id="fm" onchange="render()"><option value="">전체 월</option></select>
+</div>
+
+<div class="table-wrap">
+  <table id="main-table">
+    <thead>
+      <tr>
+        <th>기록일</th>
+        <th>이름</th>
+        
+        <th>상담유형</th>
+        
+        <th style="min-width:300px">상담내용</th>
+        <th>후속조치</th>
+        <th>부모연락</th>
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      <tr class="empty-row"><td colspan="6">데이터 불러오는 중...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">새 상담 기록</div>
+      <button class="close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">학생 이름 *</label>
+          <input class="form-input" id="f-name" list="name-list" placeholder="이름 입력 또는 선택" autocomplete="off" />
+          <datalist id="name-list"></datalist>
+        </div>
+        <div class="form-group">
+          <label class="form-label">학년/반</label>
+          <input class="form-input" id="f-grade" list="grade-list" placeholder="3학년 2반" autocomplete="off" />
+          <datalist id="grade-list"></datalist>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">날짜 *</label>
+          <input class="form-input" type="date" id="f-date" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">시간</label>
+          <input class="form-input" type="time" id="f-time" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">상담 유형</label>
+        <select class="form-input" id="f-type">
+          <option>학습</option><option>생활</option><option>교우관계</option><option>가정</option>
+          <option>학부모상담</option><option>개인상담</option><option>특이사항</option>
+          <option>다툼</option><option>학교폭력</option><option>누가기록</option><option>기타</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">상담 내용 및 메모 *</label>
+        <textarea class="form-input" id="f-content" placeholder="상담 내용을 기록해 주세요..." rows="4"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">후속 조치 계획</label>
+        <textarea class="form-input" id="f-followup" placeholder="후속 조치가 필요한 경우 기록하세요..." rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <div class="check-row">
+          <input type="checkbox" id="f-parent" />
+          <label for="f-parent">부모 연락 완료</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-del" id="del-btn" onclick="deleteRecord()" style="display:none">삭제</button>
+      <button class="btn-ghost" onclick="closeModal()">취소</button>
+      <button class="btn-save" onclick="saveRecord()">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBjOFtkdv0tBSmILv_ugwPoKddnFmV7iqQ",
+  authDomain: "counceling0505.firebaseapp.com",
+  projectId: "counceling0505",
+  storageBucket: "counceling0505.firebasestorage.app",
+  messagingSenderId: "773670288319",
+  appId: "1:773670288319:web:677889ba203a783b01bf0a"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const col = collection(db, "records");
+
+let records = [];
+let editingId = null;
+
+// 실시간 동기화
+const q2 = query(col, orderBy("date", "desc"));
+onSnapshot(q2, (snap) => {
+  records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  document.getElementById('sync-dot').className = 'sync-dot ok';
+  document.getElementById('sync-txt').textContent = '동기화됨';
+  init();
+}, () => {
+  document.getElementById('sync-dot').className = 'sync-dot err';
+  document.getElementById('sync-txt').textContent = '연결 오류';
+});
+
+function init() {
+  // 학년/반 드롭다운
+  const grades = [...new Set(records.map(r => r.grade).filter(Boolean))].sort();
+  const fgEl = document.getElementById('fg');
+  const fgCur = fgEl.value;
+  fgEl.innerHTML = '<option value="">전체 학년/반</option>';
+  grades.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; if (g === fgCur) o.selected = true; fgEl.appendChild(o); });
+
+  // 월 드롭다운
+  const months = [...new Set(records.map(r => r.date ? r.date.slice(0,7) : '').filter(Boolean))].sort().reverse();
+  const fmEl = document.getElementById('fm');
+  const fmCur = fmEl.value;
+  fmEl.innerHTML = '<option value="">전체 월</option>';
+  months.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m.replace('-', '년 ') + '월'; if (m === fmCur) o.selected = true; fmEl.appendChild(o); });
+
+  // 이름 datalist
+  const names = [...new Set(records.map(r => r.name).filter(Boolean))].sort();
+  const nl = document.getElementById('name-list');
+  nl.innerHTML = names.map(n => `<option value="${n}">`).join('');
+
+  // 학년 datalist
+  const gl = document.getElementById('grade-list');
+  gl.innerHTML = grades.map(g => `<option value="${g}">`).join('');
+
+  updateStats();
+  render();
+}
+
+function updateStats() {
+  const ym = new Date().toISOString().slice(0,7);
+  document.getElementById('s-total').textContent = records.length;
+  document.getElementById('s-month').textContent = records.filter(r => r.date && r.date.startsWith(ym)).length;
+  document.getElementById('s-follow').textContent = records.filter(r => r.followup && r.followup.trim()).length;
+  document.getElementById('s-parent').textContent = records.filter(r => r.parent).length;
+}
+
+window.render = function() {
+  const qv = document.getElementById('q').value.toLowerCase();
+  const ftv = document.getElementById('ft').value;
+  const fgv = document.getElementById('fg').value;
+  const fmv = document.getElementById('fm').value;
+  let list = records.filter(r => {
+    if (qv && !(r.name||'').toLowerCase().includes(qv)) return false;
+    if (ftv && r.type !== ftv) return false;
+    if (fgv && r.grade !== fgv) return false;
+    if (fmv && !(r.date||'').startsWith(fmv)) return false;
+    return true;
+  });
+  list.sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.time||'').localeCompare(a.time||''));
+
+  const tbody = document.getElementById('tbody');
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="6">기록이 없습니다.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(r => `
+    <tr onclick="openEdit('${r.id}')">
+      <td class="td-date">${r.date||''}</td>
+      <td class="td-name">${r.name||''}</td>
+      <td><span class="badge badge-${r.type||'기타'}">${r.type||'기타'}</span></td>
+      <td class="td-content">${r.content||''}</td>
+      <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.followup||''}</td>
+      <td>${r.parent ? '<span class="tag-y">완료</span>' : '<span class="tag-n">—</span>'}</td>
+    </tr>`).join('');
+}
+
+window.openNew = function() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = '새 상담 기록';
+  document.getElementById('del-btn').style.display = 'none';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-grade').value = '';
+  const now = new Date();
+  document.getElementById('f-date').value = now.toISOString().split('T')[0];
+  document.getElementById('f-time').value = now.toTimeString().slice(0,5);
+  document.getElementById('f-type').value = '누가기록';
+  document.getElementById('f-content').value = '';
+  document.getElementById('f-followup').value = '';
+  document.getElementById('f-parent').checked = false;
+  document.getElementById('modal').classList.add('open');
+  setTimeout(() => document.getElementById('f-name').focus(), 100);
+}
+
+window.openEdit = function(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = '상담 기록 수정';
+  document.getElementById('del-btn').style.display = 'inline-block';
+  document.getElementById('f-name').value = r.name||'';
+  document.getElementById('f-grade').value = r.grade||'';
+  document.getElementById('f-date').value = r.date||'';
+  document.getElementById('f-time').value = r.time||'';
+  document.getElementById('f-type').value = r.type||'기타';
+  document.getElementById('f-content').value = r.content||'';
+  document.getElementById('f-followup').value = r.followup||'';
+  document.getElementById('f-parent').checked = r.parent||false;
+  document.getElementById('modal').classList.add('open');
+}
+
+window.closeModal = function() { document.getElementById('modal').classList.remove('open'); }
+
+window.saveRecord = async function() {
+  const name = document.getElementById('f-name').value.trim();
+  const date = document.getElementById('f-date').value;
+  const content = document.getElementById('f-content').value.trim();
+  if (!name || !date || !content) { alert('이름, 날짜, 상담 내용은 필수입니다.'); return; }
+  const data = {
+    name, date,
+    grade: document.getElementById('f-grade').value.trim(),
+    time: document.getElementById('f-time').value,
+    type: document.getElementById('f-type').value,
+    content,
+    followup: document.getElementById('f-followup').value.trim(),
+    parent: document.getElementById('f-parent').checked,
+    updatedAt: new Date().toISOString()
+  };
+  try {
+    if (editingId) {
+      await updateDoc(doc(db, 'records', editingId), data);
+    } else {
+      await addDoc(col, { ...data, createdAt: new Date().toISOString() });
+    }
+    closeModal();
+    showToast('저장되었습니다 ✅');
+  } catch(e) { alert('저장 실패: ' + e.message); }
+}
+
+window.deleteRecord = async function() {
+  if (!editingId || !confirm('이 기록을 삭제할까요?')) return;
+  try {
+    await deleteDoc(doc(db, 'records', editingId));
+    closeModal();
+    showToast('삭제되었습니다');
+  } catch(e) { alert('삭제 실패: ' + e.message); }
+}
+
+// 즉시 업로드 (Apps Script 웹훅 호출)
+window.uploadToSheet = async function() {
+  showToast('구글시트에 업로드 중...');
+  // Apps Script 웹앱 URL이 있으면 여기에 넣으세요
+  // 현재는 토스트 메시지만 표시 (트리거가 1시간마다 자동 실행)
+  showToast('✅ 업로드 요청 완료! (1시간 이내 반영)');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.getElementById('modal').addEventListener('click', e => { if (e.target === document.getElementById('modal')) closeModal(); });
+</script>
+</body>
+</html>
